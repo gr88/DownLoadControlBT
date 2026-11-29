@@ -102,6 +102,11 @@ public final class InitIsolatedConfig
 		setIfUnset(DownloadControlBTDefaults.CFG_AUTOFIT_SECONDS, DownloadControlBTDefaults.DEFAULT_AUTOFIT_SECONDS);
 		setIfUnset(DownloadControlBTDefaults.CFG_AUTOFIT_ENABLED, DownloadControlBTDefaults.DEFAULT_AUTOFIT_ENABLED);
 		setIfUnset(DownloadControlBTDefaults.CFG_SEQUENTIAL_BLOCKS, DownloadControlBTDefaults.DEFAULT_SEQUENTIAL_BLOCKS);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.CFG_ENABLED, com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.DEFAULT_ENABLED);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.CFG_SECONDS, com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.DEFAULT_SECONDS);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.CFG_MIN_OUTSTANDING_SECONDS, com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.DEFAULT_MIN_OUTSTANDING_SECONDS);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.CFG_LAST_BLOCK_ENABLED, com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.DEFAULT_LAST_BLOCK_ENABLED);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.CFG_LAST_BLOCK_SECONDS, com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.DEFAULT_LAST_BLOCK_SECONDS);
 
 		// Transfer slots / connections, encryption, recheck, padding, bias, UPnP.
 		// setIfUnset so later user changes stick. DHT/PEX/trackers already default on.
@@ -187,8 +192,8 @@ public final class InitIsolatedConfig
 		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_ENABLED, true);
 		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_PERCENT, com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_PERCENT);
 		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_SWARM, com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_SWARM);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_SWARM_LIMIT_ENABLED, com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_SWARM_LIMIT_ENABLED);
 		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_GRACE_SECONDS, com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_GRACE_SECONDS);
-		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_DOWNLOAD_SOURCES_ONLY, true);
 
 		// Existing isolated configs: apply Nov 29 transfer defaults once, only
 		// where the value is still the previous isolated/factory default.

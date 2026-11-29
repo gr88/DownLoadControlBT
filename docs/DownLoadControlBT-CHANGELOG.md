@@ -75,6 +75,25 @@ No config reset is required.
   banned. Thresholds, grace, and scope are adjustable. The max-speed rule
   and the 5 s last-block stall were not changed.
 
+- **Low-completion ban scope (follow-up):** default is now all peers on all
+  torrents (no swarm-size requirement, and no payload-sent/received filter).
+  An option limits the rule to torrents with N or more seeds+peers (N default
+  10, off by default). Percentage, N, grace, and the shared 54-64 minute ban
+  length stay adjustable. Peers without a bitfield are skipped even after
+  grace; a peer that never sends one is never banned by this rule. Seeds
+  advertise 100% and are unaffected.
+- **DND / skipped files are never deleted** in a DLCBT profile when skip
+  state changes (the compact-file delete in
+  `DiskManagerUtil.doFileExistenceChecksAfterSkipChange`). Compact start/end
+  stubs and `.dnd_az!` data can remain on disk and use space; regular BiglyBT
+  is unchanged.
+- **Automatic re-request and last-block options** (Options > DownLoadControlBT):
+  automatic re-request stays on by default with a 2 s interval; an optional
+  "only re-request blocks outstanding longer than X s" threshold defaults to
+  0 (current behavior). A last-block setting (default on, 5 s) re-requests
+  the last one or two missing blocks of the active piece from another peer
+  when they have been outstanding that long. The max-speed rule is unchanged.
+
 ## 2026-11-21 — Peer-blocking rules tab, sticky directories, sidebar tags, GTK checkmarks, graphic column auto-fit
 
 - **Options > DownLoadControlBT > Peer Blocking Rules** (`ConfigSectionDownloadControlBTRules`):

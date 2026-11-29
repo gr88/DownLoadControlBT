@@ -4842,16 +4842,45 @@ public class PEPeerControlImpl extends LogRelation implements PEPeerControl, Dis
 	private void dlcbtRerequestCoveredPiece() {
 		int active = DownloadControlBT.getAllowedPieceNumber(this, disk_mgr);
 		PEPiece piece = active < 0 || active >= pePieces.length ? null : pePieces[active];
-		boolean covered = false;
-		if (piece != null && !piece.getDMPiece().isDone()) {
-			covered = com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.coverage(this, disk_mgr, piece).covered;
+		if (piece == null || piece.getDMPiece() == null || piece.getDMPiece().isDone()) {
+			return;
 		}
-		if (dlcbt_rerequest.due(active, SystemTime.getMonotonousTime(), covered)) {
+		long now = SystemTime.getMonotonousTime();
+		boolean[] outstanding = com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.outstandingFlags(this, disk_mgr, piece);
+		dlcbt_rerequest.noteOutstanding(active, outstanding, now);
+		int missing = com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.missingBlockCount(piece);
+		boolean lastBlocks = com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.isLastMissingBlocks(missing);
+		long oldest = dlcbt_rerequest.oldestTrackedAgeMs(outstanding, now);
+
+		// Last-block path: when only the last missing block(s) have been
+		// outstanding longer than the threshold, clear their request marks
+		// so the picker can also ask another peer. The original request is
+		// left in the first peer's queue.
+		if (com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.isLastBlockEnabled()
+				&& dlcbt_rerequest.lastBlockDue(active, now, lastBlocks, oldest,
+					com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.lastBlockThresholdMs())) {
+			for (int b=0; b<piece.getNbBlocks(); b++) {
+				if (!piece.isDownloaded(b) && !piece.isWritten(b) && piece.isRequested(b)) piece.clearRequested(b);
+			}
+		}
+
+		if (!com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.isRerequestEnabled()) {
+			return;
+		}
+		boolean covered = com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.coverage(this, disk_mgr, piece).covered;
+		if (dlcbt_rerequest.due(active, now, covered,
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.rerequestIntervalMs())) {
 			// Exactly the Pieces view's Rerequest Blocks operation: clear the
 			// outstanding marks, not received bytes or peer connections. The
 			// normal picker reissues blocks, still through the strict DLC gate.
+			// Optional age filter (default 0 s) leaves current "any outstanding" behavior.
+			long minAge = com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.minOutstandingMs();
 			for (int b=0; b<piece.getNbBlocks(); b++) {
-				if (!piece.isDownloaded(b) && !piece.isWritten(b) && piece.isRequested(b)) piece.clearRequested(b);
+				if (!piece.isDownloaded(b) && !piece.isWritten(b) && piece.isRequested(b)
+						&& com.biglybt.core.downloadcontrolbt.DownloadControlBTRerequest.outstandingLongEnough(
+							dlcbt_rerequest.trackedAgeMs(b, now), minAge)) {
+					piece.clearRequested(b);
+				}
 			}
 		}
 	}
@@ -4882,14 +4911,15 @@ public class PEPeerControlImpl extends LogRelation implements PEPeerControl, Dis
 			int swarmMin = com.biglybt.core.config.COConfigurationManager.getIntParameter(
 				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_SWARM,
 				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_SWARM );
+			boolean swarmLimit = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_SWARM_LIMIT_ENABLED,
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_SWARM_LIMIT_ENABLED );
 			int percent = com.biglybt.core.config.COConfigurationManager.getIntParameter(
 				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_PERCENT,
 				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_PERCENT );
 			int graceSec = com.biglybt.core.config.COConfigurationManager.getIntParameter(
 				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_GRACE_SECONDS,
 				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_GRACE_SECONDS );
-			boolean sourcesOnly = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
-				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_DOWNLOAD_SOURCES_ONLY, true );
 			long nowMono = com.biglybt.core.util.SystemTime.getMonotonousTime();
 			int pieceCount = _nbPieces;
 			for ( PEPeerTransport peer: peer_transports_cow ){
@@ -4902,18 +4932,12 @@ public class PEPeerControlImpl extends LogRelation implements PEPeerControl, Dis
 				if ( avail != null ){
 					have = avail.nbSet;
 				}
-				boolean downloadedFrom = false;
-				try{
-					downloadedFrom = peer.getStats() != null && peer.getStats().getTotalDataBytesReceived() > 0;
-				}catch( Throwable ignored ){
-				}
 				long connectedMs = nowMono - peer.getConnectionEstablishedMonoTime();
 				if ( com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.shouldBan(
-						true, swarm, swarmMin, hasBf, have, pieceCount, percent,
-						peer.isSeed(), downloadedFrom, sourcesOnly, connectedMs, graceSec * 1000L )){
+						true, swarm, swarmMin, swarmLimit, hasBf, have, pieceCount, percent,
+						peer.isSeed(), connectedMs, graceSec * 1000L )){
 					service.onLowCompletion( peer.getIp(),
-						"havePieces=" + have + "/" + pieceCount +
-						" swarm=" + swarm + " downloadedFrom=" + downloadedFrom );
+						"havePieces=" + have + "/" + pieceCount + " swarm=" + swarm );
 				}
 			}
 		}catch( Throwable t ){

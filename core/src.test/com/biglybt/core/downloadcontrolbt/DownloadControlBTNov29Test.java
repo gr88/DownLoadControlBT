@@ -147,34 +147,38 @@ public class DownloadControlBTNov29Test
 
 	@Test
 	public void
-	lowCompletionBanTargetsDownloadSourcesOnPopularSwarmsOnly()
+	lowCompletionBanDefaultsToAllPeersOnAllTorrents()
 	{
 		int swarm = DownloadControlBTLowCompletionBan.swarmSize( 20, 120 );
 		assertThat( swarm ).isEqualTo( 120 );
 
-		// 2 of 100 pieces is 2% (< 3%), popular, we downloaded from them, past grace.
+		// Default: no swarm filter. 2 of 100 pieces is 2% (< 3%), past grace, no payload required.
 		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
-			true, 120, 50, true, 2, 100, 3, false, true, true, 61_000, 60_000 )).isTrue();
+			true, 3, 10, false, true, 2, 100, 3, false, 61_000, 60_000 )).isTrue();
 
-		// New leecher at 0% that we have only uploaded to.
+		// New leecher at 0% we have never sent or received payload with is also banned.
 		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
-			true, 120, 50, true, 0, 100, 3, false, false, true, 61_000, 60_000 )).isFalse();
+			true, 3, 10, false, true, 0, 100, 3, false, 61_000, 60_000 )).isTrue();
 
-		// Same 0% peer if the optional "all peers" scope is on.
+		// Optional swarm-size filter: not enough seeds+peers.
 		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
-			true, 120, 50, true, 0, 100, 3, false, false, false, 61_000, 60_000 )).isTrue();
+			true, 3, 10, true, true, 0, 100, 3, false, 61_000, 60_000 )).isFalse();
 
-		// Not popular.
+		// Same peer on a torrent that meets N=10.
 		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
-			true, 20, 50, true, 0, 100, 3, false, true, true, 61_000, 60_000 )).isFalse();
+			true, 12, 10, true, true, 0, 100, 3, false, 61_000, 60_000 )).isTrue();
 
-		// No bitfield yet.
+		// No bitfield yet, even after grace: not treated as 0%.
 		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
-			true, 120, 50, false, 0, 100, 3, false, true, true, 61_000, 60_000 )).isFalse();
+			true, 12, 10, false, false, 0, 100, 3, false, 61_000, 60_000 )).isFalse();
 
-		// Seed.
+		// Peer that never sends a bitfield stays unbanned by this rule.
 		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
-			true, 120, 50, true, 100, 100, 3, true, true, true, 61_000, 60_000 )).isFalse();
+			true, 12, 10, false, false, 0, 100, 3, false, 3_600_000, 60_000 )).isFalse();
+
+		// Seed (100%).
+		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
+			true, 12, 10, false, true, 100, 100, 3, true, 61_000, 60_000 )).isFalse();
 
 		// Exactly 3% is not "less than 3%".
 		assertThat( DownloadControlBTLowCompletionBan.belowPercent( 3, 100, 3 )).isFalse();
@@ -182,7 +186,48 @@ public class DownloadControlBTNov29Test
 
 		// Still in the grace period.
 		assertThat( DownloadControlBTLowCompletionBan.shouldBan(
-			true, 120, 50, true, 0, 100, 3, false, true, true, 10_000, 60_000 )).isFalse();
+			true, 12, 10, false, true, 0, 100, 3, false, 10_000, 60_000 )).isFalse();
+	}
+
+	@Test
+	public void
+	skippedCompactFilesArePreservedInDlcbtProfiles()
+	{
+		COConfigurationManager.removeParameter( DownloadControlBTDefaults.CFG_PROFILE );
+		assertThat( DownloadControlBTDefaults.shouldPreserveSkippedFiles()).isFalse();
+		assertThat( DownloadControlBTDefaults.shouldDeleteCompactFileAfterSkip()).isTrue();
+		COConfigurationManager.setParameter( DownloadControlBTDefaults.CFG_PROFILE, true );
+		assertThat( DownloadControlBTDefaults.shouldPreserveSkippedFiles()).isTrue();
+		assertThat( DownloadControlBTDefaults.shouldDeleteCompactFileAfterSkip()).isFalse();
+	}
+
+	@Test
+	public void
+	rerequestAgeFilterAndLastBlockCadence()
+	{
+		assertThat( DownloadControlBTRerequest.outstandingLongEnough( -1, 0 )).isTrue();
+		assertThat( DownloadControlBTRerequest.outstandingLongEnough( 100, 2000 )).isFalse();
+		assertThat( DownloadControlBTRerequest.outstandingLongEnough( 2000, 2000 )).isTrue();
+		assertThat( DownloadControlBTRerequest.isLastMissingBlocks( 0 )).isFalse();
+		assertThat( DownloadControlBTRerequest.isLastMissingBlocks( 1 )).isTrue();
+		assertThat( DownloadControlBTRerequest.isLastMissingBlocks( 2 )).isTrue();
+		assertThat( DownloadControlBTRerequest.isLastMissingBlocks( 3 )).isFalse();
+
+		DownloadControlBTRerequest s = new DownloadControlBTRerequest();
+		boolean[] outstanding = new boolean[] { false, true };
+		s.noteOutstanding( 7, outstanding, 1000 );
+		assertThat( s.trackedAgeMs( 1, 6000 )).isEqualTo( 5000 );
+		assertThat( s.oldestTrackedAgeMs( outstanding, 6000 )).isEqualTo( 5000 );
+
+		assertThat( s.lastBlockDue( 7, 6000, true, 5000, 5000 )).isTrue();
+		assertThat( s.lastBlockDue( 7, 7000, true, 6000, 5000 )).isFalse();
+		assertThat( s.lastBlockDue( 7, 11000, true, 10000, 5000 )).isTrue();
+		assertThat( s.lastBlockDue( 7, 20000, false, 19000, 5000 )).isFalse();
+
+		DownloadControlBTRerequest interval = new DownloadControlBTRerequest();
+		assertThat( interval.due( 1, 0, true, 3000 )).isTrue();
+		assertThat( interval.due( 1, 2999, true, 3000 )).isFalse();
+		assertThat( interval.due( 1, 3000, true, 3000 )).isTrue();
 	}
 
 	@Test

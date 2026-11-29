@@ -267,11 +267,17 @@ public class ConfigSectionDownloadControlBTRules
 			0, 100 );
 		add( lowPct, lowList );
 
+		BooleanParameterImpl lowSwarmOn = new BooleanParameterImpl(
+			DownloadControlBTLowCompletionBan.CFG_SWARM_LIMIT_ENABLED,
+			"ConfigView.section.dlcbt.rules.lowcomp.swarm.enabled" );
+		add( lowSwarmOn, lowList );
+
 		IntParameterImpl lowSwarm = new IntParameterImpl(
 			DownloadControlBTLowCompletionBan.CFG_SWARM,
 			"ConfigView.section.dlcbt.rules.lowcomp.swarm",
 			1, 100000 );
 		add( lowSwarm, lowList );
+		lowSwarmOn.addEnabledOnSelection( lowSwarm );
 
 		IntParameterImpl lowGrace = new IntParameterImpl(
 			DownloadControlBTLowCompletionBan.CFG_GRACE_SECONDS,
@@ -279,12 +285,9 @@ public class ConfigSectionDownloadControlBTRules
 			0, 3600 );
 		add( lowGrace, lowList );
 
-		BooleanParameterImpl lowSources = new BooleanParameterImpl(
-			DownloadControlBTLowCompletionBan.CFG_DOWNLOAD_SOURCES_ONLY,
-			"ConfigView.section.dlcbt.rules.lowcomp.sources" );
-		add( lowSources, lowList );
+		add( new LabelParameterImpl( "ConfigView.section.dlcbt.rules.lowcomp.duration" ), lowList );
 
-		lowEnabled.addEnabledOnSelection( lowPct, lowSwarm, lowGrace, lowSources );
+		lowEnabled.addEnabledOnSelection( lowPct, lowSwarmOn, lowSwarm, lowGrace );
 		masterEnabled.addEnabledOnSelection( lowEnabled );
 		add( new ParameterGroupImpl( "ConfigView.section.dlcbt.rules.group.lowcomp", lowList ));
 

@@ -275,6 +275,28 @@ public final class DownloadControlBTDefaults
 	}
 
 	/**
+	 * In a DLCBT isolated profile, skipped / Do Not Download files must not
+	 * be deleted when skip state changes (including compact start/end stubs
+	 * that share no pieces with a file still being downloaded).
+	 */
+	public static boolean
+	shouldPreserveSkippedFiles()
+	{
+		try{
+			return DownloadControlBT.isProfileEnabled();
+		}catch( Throwable t ){
+			return false;
+		}
+	}
+
+	/** Opposite of {@link #shouldPreserveSkippedFiles()} for the compact-file delete path. */
+	public static boolean
+	shouldDeleteCompactFileAfterSkip()
+	{
+		return !shouldPreserveSkippedFiles();
+	}
+
+	/**
 	 * Replace {@code current} with {@code newValue} only when it still equals
 	 * the previous isolated (or factory) default, so a user's later choice is kept.
 	 */
