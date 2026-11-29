@@ -238,6 +238,11 @@ DiskManagerUtil
 					
 					if ( isSkipped ){
 						
+						// DLCBT: never delete a file just because it was skipped / DND,
+						// even compact start/end stubs that share no pieces with a
+						// file still being downloaded. Regular BiglyBT is unchanged.
+						if ( com.biglybt.core.downloadcontrolbt.DownloadControlBTDefaults.shouldDeleteCompactFileAfterSkip()){
+						
 						int	st = convertDMStorageTypeFromString( types[i] );
 						
 						if ( st == DiskManagerFileInfo.ST_COMPACT || st == DiskManagerFileInfo.ST_REORDER_COMPACT ){
@@ -257,6 +262,7 @@ DiskManagerUtil
 										currentFile, 
 										dm.getDownloadState().getFlag( DownloadManagerState.FLAG_LOW_NOISE ) || no_recycle );
 							}
+						}
 						}
 					}
 				}

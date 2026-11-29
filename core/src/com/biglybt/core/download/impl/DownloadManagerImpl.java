@@ -3005,6 +3005,18 @@ DownloadManagerImpl
     		
     		return;
     	}
+
+    	// DLCBT: checking a second file mid-download must not pause the
+    	// torrent (that tears down peers and the active piece). Create the
+    	// missing files in place when the download is already running.
+    	if ( com.biglybt.core.downloadcontrolbt.DownloadControlBT.isProfileEnabled()
+    		&& com.biglybt.core.downloadcontrolbt.DownloadControlBTDefaults.shouldAllocateWithoutRestart( getState())){
+    		int created = com.biglybt.core.downloadcontrolbt.DownloadControlBTDefaults.allocateMissingFilesInPlace( files );
+    		if ( created >= 0 ){
+    			return;
+    		}
+    		// Fall through to the pause/resume path only if in-place creation failed.
+    	}
     	
     	int state_before = getState();
     	
