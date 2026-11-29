@@ -100,17 +100,22 @@ public final class InitIsolatedConfig
 		// Intermediate/Advanced, or any later change, is kept.
 		setIfUnset(DownloadControlBTDefaults.CFG_RAREST_ONLY, true);
 		setIfUnset(DownloadControlBTDefaults.CFG_AUTOFIT_SECONDS, DownloadControlBTDefaults.DEFAULT_AUTOFIT_SECONDS);
+		setIfUnset(DownloadControlBTDefaults.CFG_AUTOFIT_ENABLED, DownloadControlBTDefaults.DEFAULT_AUTOFIT_ENABLED);
+		setIfUnset(DownloadControlBTDefaults.CFG_SEQUENTIAL_BLOCKS, DownloadControlBTDefaults.DEFAULT_SEQUENTIAL_BLOCKS);
 
 		// Transfer slots / connections, encryption, recheck, padding, bias, UPnP.
 		// setIfUnset so later user changes stick. DHT/PEX/trackers already default on.
-		setIfUnset("Max Uploads", 80);
-		setIfUnset("Max Uploads Seeding", 80);
-		setIfUnset("enable.seedingonly.maxuploads", true);
-		setIfUnset("Max.Peer.Connections.Per.Torrent", 200);
-		setIfUnset("Max.Peer.Connections.Per.Torrent.When.Seeding", 200);
-		setIfUnset("Max.Peer.Connections.Per.Torrent.When.Seeding.Enable", true);
-		setIfUnset("Max.Peer.Connections.Total", 500);
-		setIfUnset("Bias Upload Enable", false);
+		// Nov 29 values for brand-new isolated configs; existing profiles are
+		// migrated once below when they still hold the Nov 20 defaults.
+		setIfUnset(DownloadControlBTDefaults.CFG_AUTO_ADJUST_TRANSFER, false);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOADS, DownloadControlBTDefaults.NEW_ISOLATED_MAX_UPLOADS);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOADS_SEEDING, DownloadControlBTDefaults.NEW_ISOLATED_MAX_UPLOADS);
+		setIfUnset(DownloadControlBTDefaults.CFG_ENABLE_SEEDING_MAX_UPLOADS, false);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_PER_TORRENT, DownloadControlBTDefaults.ISOLATED_MAX_PEERS_PER_TORRENT);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_PER_TORRENT_SEEDING, DownloadControlBTDefaults.ISOLATED_MAX_PEERS_PER_TORRENT);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_PER_TORRENT_SEEDING_ENABLE, false);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_TOTAL, DownloadControlBTDefaults.ISOLATED_MAX_PEERS_TOTAL);
+		setIfUnset(DownloadControlBTDefaults.CFG_BIAS_UPLOAD, false);
 		setIfUnset("Seeding Piece Check Recheck Enable", false);
 		setIfUnset("Hide Padding Files", false);
 		setIfUnset("network.transport.encrypted.require", true);
@@ -176,6 +181,15 @@ public final class InitIsolatedConfig
 		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTConnectTimeout.CFG_KICK_SECONDS, com.biglybt.core.downloadcontrolbt.DownloadControlBTConnectTimeout.DEFAULT_KICK_SECONDS);
 		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTRarestUpload.CFG_DISCONNECT_ENABLED, true);
 		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTRarestUpload.CFG_DISCONNECT_REJECTS, com.biglybt.core.downloadcontrolbt.DownloadControlBTRarestUpload.DISCONNECT_AFTER_REJECTS);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_ENABLED, true);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_PERCENT, com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_PERCENT);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_SWARM, com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_SWARM);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_GRACE_SECONDS, com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_GRACE_SECONDS);
+		setIfUnset(com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_DOWNLOAD_SOURCES_ONLY, true);
+
+		// Existing isolated configs: apply Nov 29 transfer defaults once, only
+		// where the value is still the previous isolated/factory default.
+		DownloadControlBTDefaults.applyConfiguredTransferMigration();
 
 		// One-shot: overall/session upload unlimited (per-peer schedule
 		// peer_up stays). Later user changes persist.

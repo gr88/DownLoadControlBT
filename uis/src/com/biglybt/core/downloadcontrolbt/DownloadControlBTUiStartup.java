@@ -12,6 +12,13 @@ import com.biglybt.pif.ui.UIInputReceiver;
 import com.biglybt.ui.mdi.MultipleDocumentInterface;
 import com.biglybt.ui.swt.SimpleTextEntryWindow;
 import com.biglybt.ui.swt.Utils;
+import com.biglybt.ui.swt.views.table.utils.DownloadControlBTTableAutoFit;
+import org.eclipse.swt.SWT;
+import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Tree;
+import org.eclipse.swt.widgets.Widget;
 import com.biglybt.ui.swt.nat.NATTestHelpers;
 
 /**
@@ -30,9 +37,13 @@ public final class DownloadControlBTUiStartup
 			return;
 		}
 		DownloadControlBTDefaults.registerStickyDirectoryListeners();
+		DownloadControlBTDefaults.applyConfiguredTransferMigration();
 		if ( !started.compareAndSet( false, true )){
 			return;
 		}
+		DownloadControlBTDefaults.addResetColumnWidthsListener(
+			() -> Utils.execSWTThread( DownloadControlBTTableAutoFit::resetAllToDlcbtDefaults ));
+		registerGtkCheckRefresh();
 		try{
 			if ( !COConfigurationManager.getBooleanParameter( DownloadControlBTDefaults.CFG_ALLPEERS_V1, false )){
 				if ( mdi != null ){
@@ -51,6 +62,49 @@ public final class DownloadControlBTUiStartup
 				runNatTest();
 			}
 		}.start();
+	}
+
+	private static void
+	registerGtkCheckRefresh()
+	{
+		if ( !Utils.isGTK3 ){
+			return;
+		}
+		Utils.execSWTThread( () -> {
+			Display display = Utils.getDisplay();
+			if ( display == null || display.isDisposed()){
+				return;
+			}
+			org.eclipse.swt.widgets.Listener refresh = e -> {
+				Widget w = e.widget;
+				if ( w == null || w.isDisposed()){
+					return;
+				}
+				if ( w instanceof Button && (((Button)w).getStyle() & SWT.CHECK) != 0 ){
+					Button b = (Button)w;
+					try{
+						b.setBackground( null );
+					}catch( Throwable ignored ){
+					}
+					b.redraw();
+					Composite parent = b.getParent();
+					if ( parent != null && !parent.isDisposed()){
+						parent.redraw();
+					}
+					Utils.execSWTThreadLater( 50, () -> {
+						if ( !b.isDisposed()){
+							b.redraw();
+							b.update();
+						}
+					});
+				}else if ( w instanceof Tree && (((Tree)w).getStyle() & SWT.CHECK) != 0 ){
+					((Tree)w).redraw();
+				}
+			};
+			display.addFilter( SWT.Selection, refresh );
+			display.addFilter( SWT.FocusOut, refresh );
+			display.addFilter( SWT.Activate, refresh );
+		});
 	}
 
 	static void

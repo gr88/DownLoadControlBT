@@ -71,6 +71,7 @@ public final class DownloadControlBTTableAutoFit
 			ensureTimer();
 		}
 		Utils.execSWTThreadLater( 1500, () -> maybeWidenCompleteTable( tv ));
+		Utils.execSWTThreadLater( 400, () -> maybeFitPieceNumberColumn( tv ));
 	}
 
 	public static void
@@ -90,6 +91,8 @@ public final class DownloadControlBTTableAutoFit
 		try{
 			COConfigurationManager.addParameterListener(
 				DownloadControlBTDefaults.CFG_AUTOFIT_SECONDS, listener );
+			COConfigurationManager.addParameterListener(
+				DownloadControlBTDefaults.CFG_AUTOFIT_ENABLED, listener );
 		}catch( Throwable ignored ){
 		}
 		reschedule();
@@ -98,8 +101,12 @@ public final class DownloadControlBTTableAutoFit
 	private static void
 	reschedule()
 	{
+		boolean enabled = false;
 		int seconds = 0;
 		try{
+			enabled = COConfigurationManager.getBooleanParameter(
+				DownloadControlBTDefaults.CFG_AUTOFIT_ENABLED,
+				DownloadControlBTDefaults.DEFAULT_AUTOFIT_ENABLED );
 			seconds = COConfigurationManager.getIntParameter(
 				DownloadControlBTDefaults.CFG_AUTOFIT_SECONDS,
 				DownloadControlBTDefaults.DEFAULT_AUTOFIT_SECONDS );
@@ -109,7 +116,8 @@ public final class DownloadControlBTTableAutoFit
 			timer.cancel();
 			timer = null;
 		}
-		if ( seconds <= 0 || !DownloadControlBT.isProfileEnabled()){
+		if ( !DownloadControlBTDefaults.isAutofitEnabled(
+				DownloadControlBT.isProfileEnabled(), enabled, seconds )){
 			return;
 		}
 		long ms = seconds * 1000L;
@@ -278,4 +286,147 @@ public final class DownloadControlBTTableAutoFit
 		}catch( Throwable ignored ){
 		}
 	}
+	public static void
+	resetAllToDlcbtDefaults()
+	{
+		List<TableViewSWT<?>> list;
+		synchronized( tables ){
+			list = new ArrayList<>( tables.keySet());
+		}
+		for ( TableViewSWT<?> tv : list ){
+			try{
+				if ( tv != null && !tv.isDisposed()){
+					applyDlcbtDefaultWidths( tv );
+				}
+			}catch( Throwable ignored ){
+			}
+		}
+	}
+
+	public static void
+	applyDlcbtDefaultWidths(
+		TableViewSWT<?>		tv )
+	{
+		if ( tv == null || tv.isDisposed() || !DownloadControlBT.isProfileEnabled()){
+			return;
+		}
+		TableColumnCore[] cols = tv.getVisibleColumns();
+		if ( cols == null || cols.length == 0 ){
+			return;
+		}
+		int appWidth = resolveAppWindowWidth( tv );
+		int pieceCount = resolvePieceCount( tv );
+		for ( TableColumnCore column : cols ){
+			boolean graphic = column.getType() == TableColumn.TYPE_GRAPHIC;
+			int width = com.biglybt.core.downloadcontrolbt.DownloadControlBTColumnDefaults.defaultWidthPx(
+				column.getName(), graphic, appWidth, column.getMinWidth(),
+				column.getPreferredHeaderWidth(), pieceCount );
+			if ( width > 0 ){
+				column.setWidth( width );
+			}
+		}
+		TableStructureEventDispatcher.getInstance( tv.getTableID()).tableStructureChanged( false, null );
+	}
+
+	private static void
+	maybeFitPieceNumberColumn(
+		TableViewSWT<?>		tv )
+	{
+		if ( tv == null || tv.isDisposed() || !DownloadControlBT.isProfileEnabled()){
+			return;
+		}
+		String id = tv.getTableID();
+		if ( !TableManager.TABLE_TORRENT_PIECES.equals( id )){
+			return;
+		}
+		int pieceCount = resolvePieceCount( tv );
+		if ( pieceCount <= 0 ){
+			return;
+		}
+		int want = com.biglybt.core.downloadcontrolbt.DownloadControlBTColumnDefaults.computePieceNumberColumnWidth( pieceCount );
+		for ( TableColumnCore column : tv.getVisibleColumns()){
+			String name = column.getName();
+			if ( "#".equals( name )){
+				// Only widen (or set) when the width is still the factory default,
+				// so a user-resized "#" column is not overwritten except via Reset.
+				if ( column.getWidth() <= 50 || column.getWidth() < want ){
+					if ( column.getWidth() <= 50 ){
+						column.setWidth( Math.max( column.getWidth(), want ));
+					}
+				}
+				break;
+			}
+		}
+	}
+
+	private static int
+	resolvePieceCount(
+		TableViewSWT<?>		tv )
+	{
+		try{
+			Object ds = tv.getParentDataSource();
+			int n = pieceCountFrom( ds );
+			if ( n > 0 ){
+				return n;
+			}
+		}catch( Throwable ignored ){
+		}
+		try{
+			TableRowCore[] rows = tv.getRows();
+			if ( rows != null ){
+				int max = 0;
+				for ( TableRowCore row : rows ){
+					if ( row == null ){
+						continue;
+					}
+					int n = pieceCountFrom( row.getDataSource( true ));
+					if ( n > max ){
+						max = n;
+					}
+				}
+				if ( max > 0 ){
+					return max;
+				}
+				// Fallback: last piece index + 1 from the "#" values if we have rows
+				return rows.length;
+			}
+		}catch( Throwable ignored ){
+		}
+		return -1;
+	}
+
+	private static int
+	pieceCountFrom(
+		Object		ds )
+	{
+		if ( ds == null ){
+			return -1;
+		}
+		try{
+			if ( ds instanceof com.biglybt.core.peer.PEPiece ){
+				com.biglybt.core.peer.PEPiece piece = (com.biglybt.core.peer.PEPiece)ds;
+				if ( piece.getManager() != null && piece.getManager().getDiskManager() != null ){
+					return piece.getManager().getDiskManager().getNbPieces();
+				}
+			}
+		}catch( Throwable ignored ){
+		}
+		try{
+			if ( ds instanceof com.biglybt.core.download.DownloadManager ){
+				com.biglybt.core.disk.DiskManager dm =
+					((com.biglybt.core.download.DownloadManager)ds).getDiskManager();
+				if ( dm != null ){
+					return dm.getNbPieces();
+				}
+				com.biglybt.core.torrent.TOTorrent t =
+					((com.biglybt.core.download.DownloadManager)ds).getTorrent();
+				if ( t != null ){
+					return t.getNumberOfPieces();
+				}
+			}
+		}catch( Throwable ignored ){
+		}
+		return -1;
+	}
+
 }

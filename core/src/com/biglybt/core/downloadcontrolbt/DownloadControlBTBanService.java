@@ -24,6 +24,7 @@ public final class DownloadControlBTBanService
 	public static final String REASON_DUPLICATE = "duplicate-incoming";
 	public static final String REASON_HASH_FAIL = "hash-fail";
 	public static final String REASON_IDLE = DownloadControlBTIdleBan.REASON;
+	public static final String REASON_LOW_COMPLETION = DownloadControlBTLowCompletionBan.REASON;
 	/** Hash-fail ban: random 3.5 .. 4.5 minutes, separate from the 54-64 min policy. */
 	public static final long HASH_FAIL_MIN_MS = 210 * 1000L;
 	public static final long HASH_FAIL_MAX_MS = 270 * 1000L;
@@ -144,6 +145,11 @@ public final class DownloadControlBTBanService
 	public boolean isIdleBanEnabled()
 	{
 		return isPolicyEnabled() && boolParam( DownloadControlBTIdleBan.CFG_ENABLED, true );
+	}
+
+	public boolean isLowCompletionBanEnabled()
+	{
+		return isPolicyEnabled() && boolParam( DownloadControlBTLowCompletionBan.CFG_ENABLED, true );
 	}
 
 	public DownloadControlBTBanRegistry.Ban
@@ -270,6 +276,18 @@ public final class DownloadControlBTBanService
 			long now = System.currentTimeMillis();
 			if (registry.isBanned(address, now)) return null;
 			ban = applyBanLocked(address, now, REASON_IDLE, detail);
+		}
+		fire(ban);
+		return ban;
+	}
+
+	public DownloadControlBTBanRegistry.Ban onLowCompletion(String address, String detail) {
+		if (!isLowCompletionBanEnabled() || address == null || address.isEmpty()) return null;
+		DownloadControlBTBanRegistry.Ban ban;
+		synchronized(this) {
+			long now = System.currentTimeMillis();
+			if (registry.isBanned(address, now)) return null;
+			ban = applyBanLocked(address, now, REASON_LOW_COMPLETION, detail);
 		}
 		fire(ban);
 		return ban;

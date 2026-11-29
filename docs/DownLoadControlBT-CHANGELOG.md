@@ -36,6 +36,45 @@ Legacy downloads that already had the experiment enabled (old
 `dlcbt.enabled=true` without a stored mode) keep Sequential behaviour.
 No config reset is required.
 
+## 2026-11-29 — Autofit off by default, column-width balloon and defaults, sequential blocks, transfer defaults, checkbox redraw, mid-download file check, low-completion ban
+
+- **Automatic column resize** is still present but off by default
+  (`dlcbt.table.autofit.enabled`, default off). The interval (default 360 s)
+  remains on Options > DownLoadControlBT and is used only when the switch is on.
+- **Column-width balloon**: while dragging a table column boundary, a small
+  tooltip shows the current width in pixels and hides on release.
+- **Default column widths**: Name and Pieces-type graphics default to 20% of
+  the app window; Path and other very wide text columns are capped at 20%;
+  Size, Done, %, Remaining, Priority and similar data columns get a
+  comfortable width (more than one or two characters) also capped at 20%.
+  The Pieces tab "#" column default width fits the digit count of the
+  torrent's piece count. Existing saved widths are left alone until you
+  click **Reset column widths to DownLoadControlBT defaults** on the
+  DownLoadControlBT Options page or the table header menu.
+- **Sequential block requests** (Options > DownLoadControlBT, default on):
+  new requests inside the one active piece start at the lowest still-needed
+  offset and move upward (peer request hints and reverse-order picking are
+  ignored while this is on).
+- **Isolated transfer defaults** (setIfUnset for new profiles; one-shot
+  migration `dlcbt.defaults.v20261129` for existing ones, only when the
+  value is still the old isolated or factory default): "Automatically adjust
+  these settings based on connection speed" unchecked; max upload slots 40
+  with the seeding alternate unchecked; max connections per torrent 200 with
+  its seeding alternate unchecked; max connections globally 500; upload-bias
+  unchecked.
+- **GTK3/HDMI Options checkboxes**: after a toggle, native check buttons are
+  redrawn (and refreshed on focus/activate) so the check glyph does not stay
+  invisible until the window is unfocused.
+- **Checking a second file mid-download** no longer pauses the running torrent
+  to allocate the new file, so existing peers and the active piece continue.
+- **Popular-torrent low-completion ban** (Peer Blocking Rules, default on):
+  when the swarm (max of connected and scrape seeds+peers) is at least 50,
+  a peer we have already received data from, connected for at least 60 s,
+  that advertises less than 3% of the torrent is banned for the shared
+  54-64 minutes. Ordinary new leechers we are only uploading to are not
+  banned. Thresholds, grace, and scope are adjustable. The max-speed rule
+  and the 5 s last-block stall were not changed.
+
 ## 2026-11-21 — Peer-blocking rules tab, sticky directories, sidebar tags, GTK checkmarks, graphic column auto-fit
 
 - **Options > DownLoadControlBT > Peer Blocking Rules** (`ConfigSectionDownloadControlBTRules`):

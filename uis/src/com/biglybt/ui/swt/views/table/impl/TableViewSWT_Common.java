@@ -1404,6 +1404,13 @@ public abstract class TableViewSWT_Common
 					e -> TableColumnSWTUtils.changeColumnVisiblity(tv, column, false));
 		}
 		
+		if ( com.biglybt.core.downloadcontrolbt.DownloadControlBT.isProfileEnabled()){
+			final MenuItem itemDlcbtWidths = new MenuItem(menu, SWT.PUSH);
+			Messages.setLanguageText(itemDlcbtWidths, "ConfigView.section.dlcbt.columns.reset.btn");
+			itemDlcbtWidths.addListener(SWT.Selection, ev ->
+				com.biglybt.ui.swt.views.table.utils.DownloadControlBTTableAutoFit.applyDlcbtDefaultWidths(tv));
+		}
+
 		final MenuItem itemResetColumns = new MenuItem(menu, SWT.PUSH);
 		Messages.setLanguageText(itemResetColumns, "table.columns.reset");
 		itemResetColumns.addListener(SWT.Selection, new Listener() {

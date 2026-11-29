@@ -11,6 +11,7 @@ import com.biglybt.core.downloadcontrolbt.DownloadControlBTBanService;
 import com.biglybt.core.downloadcontrolbt.DownloadControlBTConnectTimeout;
 import com.biglybt.core.downloadcontrolbt.DownloadControlBTDefaults;
 import com.biglybt.core.downloadcontrolbt.DownloadControlBTIdleBan;
+import com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan;
 import com.biglybt.core.downloadcontrolbt.DownloadControlBTRarestUpload;
 import com.biglybt.core.downloadcontrolbt.DownloadControlBTRateFormat;
 import com.biglybt.pif.ui.config.Parameter;
@@ -252,14 +253,49 @@ public class ConfigSectionDownloadControlBTRules
 		rarestKickEnabled.addEnabledOnSelection( rarestRejects );
 		add( new ParameterGroupImpl( "ConfigView.section.dlcbt.rules.group.rarest", rarestList ));
 
-		// 9. Upstream BiglyBT rules kept
+		// 9. Popular-torrent low-completion ban
+		List<Parameter> lowList = new ArrayList<>();
+		BooleanParameterImpl lowEnabled = new BooleanParameterImpl(
+			DownloadControlBTLowCompletionBan.CFG_ENABLED,
+			"ConfigView.section.dlcbt.rules.lowcomp.enabled" );
+		add( lowEnabled, lowList );
+		add( new LabelParameterImpl( "ConfigView.section.dlcbt.rules.lowcomp.desc" ), lowList );
+
+		IntParameterImpl lowPct = new IntParameterImpl(
+			DownloadControlBTLowCompletionBan.CFG_PERCENT,
+			"ConfigView.section.dlcbt.rules.lowcomp.percent",
+			0, 100 );
+		add( lowPct, lowList );
+
+		IntParameterImpl lowSwarm = new IntParameterImpl(
+			DownloadControlBTLowCompletionBan.CFG_SWARM,
+			"ConfigView.section.dlcbt.rules.lowcomp.swarm",
+			1, 100000 );
+		add( lowSwarm, lowList );
+
+		IntParameterImpl lowGrace = new IntParameterImpl(
+			DownloadControlBTLowCompletionBan.CFG_GRACE_SECONDS,
+			"ConfigView.section.dlcbt.rules.lowcomp.grace",
+			0, 3600 );
+		add( lowGrace, lowList );
+
+		BooleanParameterImpl lowSources = new BooleanParameterImpl(
+			DownloadControlBTLowCompletionBan.CFG_DOWNLOAD_SOURCES_ONLY,
+			"ConfigView.section.dlcbt.rules.lowcomp.sources" );
+		add( lowSources, lowList );
+
+		lowEnabled.addEnabledOnSelection( lowPct, lowSwarm, lowGrace, lowSources );
+		masterEnabled.addEnabledOnSelection( lowEnabled );
+		add( new ParameterGroupImpl( "ConfigView.section.dlcbt.rules.group.lowcomp", lowList ));
+
+		// 10. Upstream BiglyBT rules kept
 		List<Parameter> upstreamList = new ArrayList<>();
 		add( new LabelParameterImpl( "ConfigView.section.dlcbt.rules.upstream.bad_data" ), upstreamList );
 		add( new LabelParameterImpl( "ConfigView.section.dlcbt.rules.upstream.discard" ), upstreamList );
 		add( new LabelParameterImpl( "ConfigView.section.dlcbt.rules.upstream.timeouts" ), upstreamList );
 		add( new ParameterGroupImpl( "ConfigView.section.dlcbt.rules.group.upstream", upstreamList ));
 
-		// 10. Current active temporary bans
+		// 11. Current active temporary bans
 		List<Parameter> activeList = new ArrayList<>();
 		InfoParameterImpl activeInfo = new InfoParameterImpl(
 			null,

@@ -269,7 +269,31 @@ public class BooleanSwtParameter
 		}
 
 		checkBox.addListener(SWT.Selection,
-				event -> setValue(checkBox.getSelection()));
+				event -> {
+					setValue(checkBox.getSelection());
+					// GTK3/HDMI: the native check glyph often stays stale until
+					// the shell loses and regains focus; force a redraw after toggle.
+					if ( Utils.isGTK3 && com.biglybt.core.downloadcontrolbt.DownloadControlBT.isProfileEnabled()
+						&& !checkBox.isDisposed()){
+						try{
+							checkBox.setBackground( null );
+						}catch( Throwable ignored ){
+						}
+						checkBox.redraw();
+						checkBox.update();
+						Composite checkParent = checkBox.getParent();
+						if ( checkParent != null && !checkParent.isDisposed()){
+							checkParent.redraw();
+							checkParent.update();
+						}
+						Utils.execSWTThreadLater( 50, () -> {
+							if ( !checkBox.isDisposed()){
+								checkBox.redraw();
+								checkBox.update();
+							}
+						});
+					}
+				});
 	}
 
 	@Override

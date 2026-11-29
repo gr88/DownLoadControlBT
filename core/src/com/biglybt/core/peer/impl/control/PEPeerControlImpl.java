@@ -1024,6 +1024,7 @@ public class PEPeerControlImpl extends LogRelation implements PEPeerControl, Dis
 				my_peer.update();
 
 				dlcbtSamplePeerSpeeds();
+				dlcbtCheckLowCompletionBans();
 			}
 
 		}catch(Throwable e){
@@ -4852,6 +4853,71 @@ public class PEPeerControlImpl extends LogRelation implements PEPeerControl, Dis
 			for (int b=0; b<piece.getNbBlocks(); b++) {
 				if (!piece.isDownloaded(b) && !piece.isWritten(b) && piece.isRequested(b)) piece.clearRequested(b);
 			}
+		}
+	}
+
+	private void
+	dlcbtCheckLowCompletionBans()
+	{
+		try{
+			com.biglybt.core.downloadcontrolbt.DownloadControlBTBanService service =
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTBanService.get();
+			if ( !service.isLowCompletionBanEnabled()){
+				return;
+			}
+			int connected = Math.max( 0, getNbSeeds()) + Math.max( 0, getNbPeers());
+			int scrape = 0;
+			try{
+				com.biglybt.core.tracker.client.TRTrackerScraperResponse sr = adapter.getTrackerScrapeResponse();
+				if ( sr != null && sr.isValid()){
+					int s = sr.getSeeds();
+					int l = sr.getPeers();
+					if ( s > 0 || l > 0 ){
+						scrape = Math.max( 0, s ) + Math.max( 0, l );
+					}
+				}
+			}catch( Throwable ignored ){
+			}
+			int swarm = com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.swarmSize( connected, scrape );
+			int swarmMin = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_SWARM,
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_SWARM );
+			int percent = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_PERCENT,
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_PERCENT );
+			int graceSec = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_GRACE_SECONDS,
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.DEFAULT_GRACE_SECONDS );
+			boolean sourcesOnly = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+				com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.CFG_DOWNLOAD_SOURCES_ONLY, true );
+			long nowMono = com.biglybt.core.util.SystemTime.getMonotonousTime();
+			int pieceCount = _nbPieces;
+			for ( PEPeerTransport peer: peer_transports_cow ){
+				if ( peer == null ){
+					continue;
+				}
+				boolean hasBf = peer.hasReceivedBitField();
+				int have = 0;
+				com.biglybt.core.peermanager.piecepicker.util.BitFlags avail = peer.getAvailable();
+				if ( avail != null ){
+					have = avail.nbSet;
+				}
+				boolean downloadedFrom = false;
+				try{
+					downloadedFrom = peer.getStats() != null && peer.getStats().getTotalDataBytesReceived() > 0;
+				}catch( Throwable ignored ){
+				}
+				long connectedMs = nowMono - peer.getConnectionEstablishedMonoTime();
+				if ( com.biglybt.core.downloadcontrolbt.DownloadControlBTLowCompletionBan.shouldBan(
+						true, swarm, swarmMin, hasBf, have, pieceCount, percent,
+						peer.isSeed(), downloadedFrom, sourcesOnly, connectedMs, graceSec * 1000L )){
+					service.onLowCompletion( peer.getIp(),
+						"havePieces=" + have + "/" + pieceCount +
+						" swarm=" + swarm + " downloadedFrom=" + downloadedFrom );
+				}
+			}
+		}catch( Throwable t ){
+			Debug.printStackTrace( t );
 		}
 	}
 

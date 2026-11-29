@@ -43,12 +43,36 @@ public final class DownloadControlBTDefaults
 	public static final String CFG_RAREST_ONLY = "dlcbt.upload.rarestonly";
 	public static final String CFG_AUTOFIT_SECONDS = "dlcbt.table.autofit.seconds";
 	public static final int DEFAULT_AUTOFIT_SECONDS = 360;
+	/** Master switch for periodic auto-fit; default off. Seconds kept when re-enabled. */
+	public static final String CFG_AUTOFIT_ENABLED = "dlcbt.table.autofit.enabled";
+	public static final boolean DEFAULT_AUTOFIT_ENABLED = false;
+	/** Request blocks of the active piece in ascending offset order (default on). */
+	public static final String CFG_SEQUENTIAL_BLOCKS = "dlcbt.blocks.sequential";
+	public static final boolean DEFAULT_SEQUENTIAL_BLOCKS = true;
 	public static final String CFG_LISTEN_PORTS_V1 = "dlcbt.listen.ports.v1";
 	public static final String CFG_ALLPEERS_V1 = "dlcbt.allpeers.visible.v1";
 	public static final String CFG_LIBRARY_COMPLETE_COLS_V1 = "dlcbt.library.complete.columns.v1";
 	public static final String CFG_OTO_WIDTHS_V1 = "dlcbt.oto.column.widths.v1";
 	public static final String FLAG_DEFAULTS_V1 = "dlcbt.defaults.v20261120";
+	/** One-shot Nov 29 transfer-default migration (old isolated values only). */
+	public static final String FLAG_DEFAULTS_V20261129 = "dlcbt.defaults.v20261129";
 	public static final int DEFAULT_LISTEN_PORT = 26981;
+
+	public static final String CFG_AUTO_ADJUST_TRANSFER = "Auto Adjust Transfer Defaults";
+	public static final String CFG_MAX_UPLOADS = "Max Uploads";
+	public static final String CFG_MAX_UPLOADS_SEEDING = "Max Uploads Seeding";
+	public static final String CFG_ENABLE_SEEDING_MAX_UPLOADS = "enable.seedingonly.maxuploads";
+	public static final String CFG_MAX_PEERS_PER_TORRENT = "Max.Peer.Connections.Per.Torrent";
+	public static final String CFG_MAX_PEERS_PER_TORRENT_SEEDING = "Max.Peer.Connections.Per.Torrent.When.Seeding";
+	public static final String CFG_MAX_PEERS_PER_TORRENT_SEEDING_ENABLE = "Max.Peer.Connections.Per.Torrent.When.Seeding.Enable";
+	public static final String CFG_MAX_PEERS_TOTAL = "Max.Peer.Connections.Total";
+	public static final String CFG_BIAS_UPLOAD = "Bias Upload Enable";
+
+	/** Isolated defaults written by the Nov 20 package (used as the "old value" for safe once-migration). */
+	public static final int OLD_ISOLATED_MAX_UPLOADS = 80;
+	public static final int NEW_ISOLATED_MAX_UPLOADS = 40;
+	public static final int ISOLATED_MAX_PEERS_PER_TORRENT = 200;
+	public static final int ISOLATED_MAX_PEERS_TOTAL = 500;
 
 
 	public static final String SCHEDULE_UP = "peer_set UpPeers=All,peer_up=25.1k";
@@ -223,4 +247,254 @@ public final class DownloadControlBTDefaults
 		int clamped = Math.max( lo, Math.min( hi, target ));
 		return Math.max( clamped, Math.max( minWidth, headerWidth ));
 	}
+	public static boolean
+	isAutofitEnabled(
+		boolean		profileEnabled,
+		boolean		enabledFlag,
+		int			seconds )
+	{
+		return profileEnabled && enabledFlag && seconds > 0;
+	}
+
+	public static boolean
+	isSequentialBlocksEnabled()
+	{
+		try{
+			return DownloadControlBT.isProfileEnabled()
+				&& com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+					CFG_SEQUENTIAL_BLOCKS, DEFAULT_SEQUENTIAL_BLOCKS );
+		}catch( Throwable t ){
+			return DownloadControlBT.isProfileEnabled() && DEFAULT_SEQUENTIAL_BLOCKS;
+		}
+	}
+
+	/**
+	 * Replace {@code current} with {@code newValue} only when it still equals
+	 * the previous isolated (or factory) default, so a user's later choice is kept.
+	 */
+	public static int
+	migrateIfOldDefault(
+		int		current,
+		int		oldDefault,
+		int		newValue )
+	{
+		return current == oldDefault ? newValue : current;
+	}
+
+	public static boolean
+	migrateIfOldDefault(
+		boolean		current,
+		boolean		oldDefault,
+		boolean		newValue )
+	{
+		return current == oldDefault ? newValue : current;
+	}
+
+	/**
+	 * Snapshot of a one-shot Nov 29 transfer-default migration. Does not
+	 * write config; the caller applies the values and then sets
+	 * {@link #FLAG_DEFAULTS_V20261129}.
+	 */
+	public static final class TransferMigration
+	{
+		public final boolean autoAdjust;
+		public final int maxUploads;
+		public final boolean seedingUploadSlotsEnabled;
+		public final int maxPeersPerTorrent;
+		public final boolean seedingPeersEnabled;
+		public final int maxPeersTotal;
+		public final boolean biasUpload;
+		public final boolean changed;
+
+		public TransferMigration(
+			boolean		autoAdjust,
+			int			maxUploads,
+			boolean		seedingUploadSlotsEnabled,
+			int			maxPeersPerTorrent,
+			boolean		seedingPeersEnabled,
+			int			maxPeersTotal,
+			boolean		biasUpload,
+			boolean		changed )
+		{
+			this.autoAdjust = autoAdjust;
+			this.maxUploads = maxUploads;
+			this.seedingUploadSlotsEnabled = seedingUploadSlotsEnabled;
+			this.maxPeersPerTorrent = maxPeersPerTorrent;
+			this.seedingPeersEnabled = seedingPeersEnabled;
+			this.maxPeersTotal = maxPeersTotal;
+			this.biasUpload = biasUpload;
+			this.changed = changed;
+		}
+	}
+
+	/**
+	 * @param alreadyMigrated if the one-shot flag is already set, values are returned unchanged
+	 */
+	public static TransferMigration
+	planTransferMigration(
+		boolean		alreadyMigrated,
+		boolean		autoAdjust,
+		int			maxUploads,
+		boolean		seedingUploadSlotsEnabled,
+		int			maxPeersPerTorrent,
+		boolean		seedingPeersEnabled,
+		int			maxPeersTotal,
+		boolean		biasUpload )
+	{
+		if ( alreadyMigrated ){
+			return new TransferMigration(
+				autoAdjust, maxUploads, seedingUploadSlotsEnabled,
+				maxPeersPerTorrent, seedingPeersEnabled, maxPeersTotal,
+				biasUpload, false );
+		}
+		boolean newAuto = migrateIfOldDefault( autoAdjust, true, false );
+		int newUploads = migrateIfOldDefault( maxUploads, OLD_ISOLATED_MAX_UPLOADS, NEW_ISOLATED_MAX_UPLOADS );
+		boolean newSeedSlots = migrateIfOldDefault( seedingUploadSlotsEnabled, true, false );
+		int newPeers = migrateIfOldDefault( maxPeersPerTorrent, ISOLATED_MAX_PEERS_PER_TORRENT, ISOLATED_MAX_PEERS_PER_TORRENT );
+		boolean newSeedPeers = migrateIfOldDefault( seedingPeersEnabled, true, false );
+		int newTotal = migrateIfOldDefault( maxPeersTotal, ISOLATED_MAX_PEERS_TOTAL, ISOLATED_MAX_PEERS_TOTAL );
+		boolean newBias = migrateIfOldDefault( biasUpload, true, false );
+		boolean changed = newAuto != autoAdjust
+			|| newUploads != maxUploads
+			|| newSeedSlots != seedingUploadSlotsEnabled
+			|| newPeers != maxPeersPerTorrent
+			|| newSeedPeers != seedingPeersEnabled
+			|| newTotal != maxPeersTotal
+			|| newBias != biasUpload;
+		return new TransferMigration(
+			newAuto, newUploads, newSeedSlots, newPeers, newSeedPeers, newTotal, newBias, changed );
+	}
+
+	/**
+	 * Allocate a newly un-skipped file without pause/resume when the torrent
+	 * is already running, so existing peers and the active piece keep going.
+	 */
+	public static boolean
+	shouldAllocateWithoutRestart(
+		int		downloadState )
+	{
+		return downloadState == com.biglybt.core.download.DownloadManager.STATE_DOWNLOADING
+			|| downloadState == com.biglybt.core.download.DownloadManager.STATE_SEEDING
+			|| downloadState == com.biglybt.core.download.DownloadManager.STATE_READY
+			|| downloadState == com.biglybt.core.download.DownloadManager.STATE_WAITING
+			|| downloadState == com.biglybt.core.download.DownloadManager.STATE_QUEUED
+			|| downloadState == com.biglybt.core.download.DownloadManager.STATE_ALLOCATING
+			|| downloadState == com.biglybt.core.download.DownloadManager.STATE_CHECKING;
+	}
+
+	private static final java.util.concurrent.CopyOnWriteArrayList<Runnable> resetColumnWidthListeners =
+		new java.util.concurrent.CopyOnWriteArrayList<>();
+
+	/**
+	 * One-shot: if previous values are still the old isolated or factory
+	 * defaults, write the Nov 29 transfer defaults and set the flag.
+	 * User-changed values are left alone.
+	 */
+	public static TransferMigration
+	applyConfiguredTransferMigration()
+	{
+		try{
+			boolean already = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+				FLAG_DEFAULTS_V20261129, false );
+			boolean autoAdjust = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+				CFG_AUTO_ADJUST_TRANSFER, true );
+			int maxUploads = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				CFG_MAX_UPLOADS, OLD_ISOLATED_MAX_UPLOADS );
+			boolean seedSlots = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+				CFG_ENABLE_SEEDING_MAX_UPLOADS, true );
+			int peers = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				CFG_MAX_PEERS_PER_TORRENT, ISOLATED_MAX_PEERS_PER_TORRENT );
+			boolean seedPeers = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+				CFG_MAX_PEERS_PER_TORRENT_SEEDING_ENABLE, true );
+			int total = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				CFG_MAX_PEERS_TOTAL, ISOLATED_MAX_PEERS_TOTAL );
+			boolean bias = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
+				CFG_BIAS_UPLOAD, true );
+			TransferMigration plan = planTransferMigration(
+				already, autoAdjust, maxUploads, seedSlots, peers, seedPeers, total, bias );
+			if ( !already ){
+				if ( plan.changed ){
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_AUTO_ADJUST_TRANSFER, plan.autoAdjust );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_UPLOADS, plan.maxUploads );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_ENABLE_SEEDING_MAX_UPLOADS, plan.seedingUploadSlotsEnabled );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_PEERS_PER_TORRENT, plan.maxPeersPerTorrent );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_PEERS_PER_TORRENT_SEEDING_ENABLE, plan.seedingPeersEnabled );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_PEERS_TOTAL, plan.maxPeersTotal );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_BIAS_UPLOAD, plan.biasUpload );
+				}
+				com.biglybt.core.config.COConfigurationManager.setParameter( FLAG_DEFAULTS_V20261129, true );
+			}
+			return plan;
+		}catch( Throwable t ){
+			return new TransferMigration( false, NEW_ISOLATED_MAX_UPLOADS, false,
+				ISOLATED_MAX_PEERS_PER_TORRENT, false, ISOLATED_MAX_PEERS_TOTAL, false, false );
+		}
+	}
+
+	/**
+	 * Create missing un-skipped files on disk without pausing the torrent.
+	 * @return number of files created or already present; -1 if a hard failure occurred
+	 */
+	public static int
+	allocateMissingFilesInPlace(
+		java.util.List<com.biglybt.core.disk.DiskManagerFileInfo>	files )
+	{
+		if ( files == null || files.isEmpty()){
+			return 0;
+		}
+		int done = 0;
+		for ( com.biglybt.core.disk.DiskManagerFileInfo file: files ){
+			if ( file == null ){
+				continue;
+			}
+			try{
+				java.io.File f = file.getFile( true );
+				if ( f == null ){
+					continue;
+				}
+				if ( f.exists()){
+					done++;
+					continue;
+				}
+				java.io.File parent = f.getParentFile();
+				if ( parent != null && !parent.exists() && !parent.mkdirs() && !parent.exists()){
+					return -1;
+				}
+				java.io.RandomAccessFile raf = new java.io.RandomAccessFile( f, "rw" );
+				try{
+					long length = file.getLength();
+					if ( length > 0 && raf.length() < length ){
+						raf.setLength( length );
+					}
+				}finally{
+					raf.close();
+				}
+				done++;
+			}catch( Throwable t ){
+				return -1;
+			}
+		}
+		return done;
+	}
+
+	public static void
+	addResetColumnWidthsListener(
+		Runnable		listener )
+	{
+		if ( listener != null ){
+			resetColumnWidthListeners.add( listener );
+		}
+	}
+
+	public static void
+	requestResetColumnWidths()
+	{
+		for ( Runnable r: resetColumnWidthListeners ){
+			try{
+				r.run();
+			}catch( Throwable ignored ){
+			}
+		}
+	}
+
 }

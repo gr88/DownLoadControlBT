@@ -29,6 +29,7 @@ import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.*;
 
 import com.biglybt.core.config.COConfigurationManager;
+import com.biglybt.core.downloadcontrolbt.DownloadControlBT;
 import com.biglybt.core.downloadcontrolbt.TablePointerHit;
 import com.biglybt.core.config.ParameterListener;
 import com.biglybt.core.internat.MessageText;
@@ -85,6 +86,9 @@ public class TableHeaderPainted
 	/** True while MouseDown hit a column divider and resize is in progress. */
 	boolean headerSizing;
 
+	private Shell widthBalloon;
+	private Label widthBalloonLabel;
+
 	private Font fontHeaderSmall;
 
 	private Font fontHeader;
@@ -134,6 +138,12 @@ public class TableHeaderPainted
 
 		cHeaderArea.addDisposeListener(
 				e -> {
+					hideColumnWidthBalloon();
+					if ( widthBalloon != null && !widthBalloon.isDisposed()){
+						widthBalloon.dispose();
+					}
+					widthBalloon = null;
+					widthBalloonLabel = null;
 					FontUtils.uncache( fontHeader, fontHeaderSmall );
 					fontHeaderSmall = null;
 					fontHeader = null;
@@ -473,6 +483,50 @@ public class TableHeaderPainted
 		return TablePointerHit.isColumnBoundaryHit( mouseX, clientAreaX, widths, RESIZE_HIT_PX );
 	}
 
+	void
+	showColumnWidthBalloon(
+		int			widthPx,
+		Control		source,
+		int			x,
+		int			y )
+	{
+		if ( !DownloadControlBT.isProfileEnabled() || source == null || source.isDisposed()){
+			return;
+		}
+		Display display = source.getDisplay();
+		if ( display == null || display.isDisposed()){
+			return;
+		}
+		try{
+			if ( widthBalloon == null || widthBalloon.isDisposed()){
+				widthBalloon = new Shell( source.getShell(), SWT.ON_TOP | SWT.NO_FOCUS | SWT.TOOL );
+				widthBalloon.setBackground( display.getSystemColor( SWT.COLOR_INFO_BACKGROUND ));
+				widthBalloonLabel = new Label( widthBalloon, SWT.NONE );
+				widthBalloonLabel.setBackground( display.getSystemColor( SWT.COLOR_INFO_BACKGROUND ));
+				widthBalloonLabel.setForeground( display.getSystemColor( SWT.COLOR_INFO_FOREGROUND ));
+			}
+			widthBalloonLabel.setText( widthPx + " px" );
+			widthBalloon.pack();
+			Point loc = source.toDisplay( x, y );
+			widthBalloon.setLocation( loc.x + 12, loc.y + 18 );
+			if ( !widthBalloon.getVisible()){
+				widthBalloon.setVisible( true );
+			}
+		}catch( Throwable ignored ){
+		}
+	}
+
+	void
+	hideColumnWidthBalloon()
+	{
+		try{
+			if ( widthBalloon != null && !widthBalloon.isDisposed()){
+				widthBalloon.setVisible( false );
+			}
+		}catch( Throwable ignored ){
+		}
+	}
+
 	private static class MouseListeners
 		implements Listener
 	{
@@ -567,6 +621,7 @@ public class TableHeaderPainted
 							columnSizing = column;
 							columnSizingStart = e.x;
 							header.headerSizing = true;
+							header.showColumnWidthBalloon(column.getWidth(), cHeaderArea, e.x, e.y);
 							break;
 						}
 					}
@@ -608,6 +663,7 @@ public class TableHeaderPainted
 					}
 					columnSizing = null;
 					header.headerSizing = false;
+					header.hideColumnWidthBalloon();
 					mouseDown = false;
 					break;
 				}
@@ -618,6 +674,7 @@ public class TableHeaderPainted
 						int diff = (e.x - columnSizingStart);
 						columnSizing.setWidthPX(columnSizing.getWidth() + diff);
 						columnSizingStart = e.x;
+						header.showColumnWidthBalloon(columnSizing.getWidth(), cHeaderArea, e.x, e.y);
 					} else {
 						int cursorID = SWT.CURSOR_HAND;
 						Rectangle clientArea = tv.getClientArea();

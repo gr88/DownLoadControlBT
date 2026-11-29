@@ -1684,7 +1684,11 @@ implements PiecePicker
 			nbWanted = dispenser.dispense(nbWanted, DiskManager.BLOCK_SIZE);
 		}
 
-		final int[] blocksFound = pePiece.getAndMarkBlocks(pt, nbWanted, request_hint, reverse_block_order  );
+		boolean dlcbtSequential = com.biglybt.core.downloadcontrolbt.DownloadControlBTDefaults.isSequentialBlocksEnabled();
+		final int[] blocksFound = pePiece.getAndMarkBlocks(
+			pt, nbWanted,
+			dlcbtSequential ? null : request_hint,
+			dlcbtSequential ? false : reverse_block_order );
 
 		final int blockNumber 	= blocksFound[0];
 		final int nbBlocks 		= blocksFound[1];
@@ -1700,7 +1704,7 @@ implements PiecePicker
 
 			// really try to send the request to the peer
 
-		if ( reverse_block_order ){
+		if ( reverse_block_order && !dlcbtSequential ){
 
 			for (int i = nbBlocks-1; i >= 0; i--){
 
