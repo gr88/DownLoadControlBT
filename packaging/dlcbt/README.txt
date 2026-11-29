@@ -11,8 +11,8 @@ It is not intended to be merged upstream.
 
 Source
 ------
-- Fork branch: DownLoadControlBT on https://github.com/gr88/BiglyBT
-- Pull request: https://github.com/gr88/BiglyBT/pull/1 (review only; not merged)
+- Fork branch: DownLoadControlBT on https://github.com/gr88/DownLoadControlBT
+- Pull request: https://github.com/gr88/DownLoadControlBT/pull/1 (review only; not merged)
 - Source commit: SOURCE_COMMIT
 - Progress / changelog: docs/DownLoadControlBT-CHANGELOG.md on that branch
   (also copied into this folder when present)

@@ -1,7 +1,7 @@
 # DownLoadControlBT progress
 
 This file tracks the unofficial experimental `DownLoadControlBT` work on
-the `gr88/BiglyBT` fork branch of the same name. It is not an official
+the `gr88/DownLoadControlBT` fork branch of the same name (the GitHub repo was renamed from `gr88/BiglyBT`). It is not an official
 BiglyBT release, not a privacy tool, and is not intended for merge into
 upstream `BiglySoftware/BiglyBT`.
 
@@ -554,7 +554,7 @@ Initial isolated Linux x86_64 test build of Sequential selected-file
 order (first, last, then interiors ascending; wait if the active piece
 is unavailable). Source commit `5cdae84c646ec94ed2322374ef384229b183e80a`
 on branch `DownLoadControlBT`, open review at
-https://github.com/gr88/BiglyBT/pull/1 (not merged, not sent upstream).
+https://github.com/gr88/DownLoadControlBT/pull/1 (not merged, not sent upstream).
 
 That package documented the same isolation rules (dedicated config,
 ports 26980/26981, no `~/.biglybt`, no bundled torrent). GUI testing of
