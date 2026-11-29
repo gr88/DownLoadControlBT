@@ -58,10 +58,10 @@ No config reset is required.
 - **Isolated transfer defaults** (setIfUnset for new profiles; one-shot
   migration `dlcbt.defaults.v20261129` for existing ones, only when the
   value is still the old isolated or factory default): "Automatically adjust
-  these settings based on connection speed" unchecked; max upload slots 40
+  these settings based on connection speed" unchecked; max upload slots 80
   with the seeding alternate unchecked; max connections per torrent 200 with
   its seeding alternate unchecked; max connections globally 500; upload-bias
-  unchecked.
+  unchecked; global upload and download rate limits 0 (unlimited).
 - **GTK3/HDMI Options checkboxes**: after a toggle, native check buttons are
   redrawn (and refreshed on focus/activate) so the check glyph does not stay
   invisible until the window is unfocused.

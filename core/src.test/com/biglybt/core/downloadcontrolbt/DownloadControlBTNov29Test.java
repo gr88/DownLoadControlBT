@@ -96,26 +96,39 @@ public class DownloadControlBTNov29Test
 	{
 		DownloadControlBTDefaults.TransferMigration fromOld =
 			DownloadControlBTDefaults.planTransferMigration(
-				false, true, 80, true, 200, true, 500, false );
+				false, true, 80, true, 200, true, 500, false, 0, 0 );
 		assertThat( fromOld.changed ).isTrue();
 		assertThat( fromOld.autoAdjust ).isFalse();
-		assertThat( fromOld.maxUploads ).isEqualTo( 40 );
+		assertThat( fromOld.maxUploads ).isEqualTo( 80 );
 		assertThat( fromOld.seedingUploadSlotsEnabled ).isFalse();
 		assertThat( fromOld.maxPeersPerTorrent ).isEqualTo( 200 );
 		assertThat( fromOld.seedingPeersEnabled ).isFalse();
 		assertThat( fromOld.maxPeersTotal ).isEqualTo( 500 );
 		assertThat( fromOld.biasUpload ).isFalse();
+		assertThat( fromOld.maxUploadSpeedKBs ).isEqualTo( 0 );
+		assertThat( fromOld.maxDownloadSpeedKBs ).isEqualTo( 0 );
+
+		// Factory Max Uploads is 4; migrate that leftover to the isolated 80.
+		DownloadControlBTDefaults.TransferMigration fromFactory =
+			DownloadControlBTDefaults.planTransferMigration(
+				false, true, 4, true, 200, true, 500, true, 0, 0 );
+		assertThat( fromFactory.maxUploads ).isEqualTo( 80 );
+		assertThat( fromFactory.biasUpload ).isFalse();
+		assertThat( fromFactory.maxUploadSpeedKBs ).isEqualTo( 0 );
+		assertThat( fromFactory.maxDownloadSpeedKBs ).isEqualTo( 0 );
 
 		DownloadControlBTDefaults.TransferMigration userKept =
 			DownloadControlBTDefaults.planTransferMigration(
-				false, false, 100, false, 200, false, 500, false );
+				false, false, 100, false, 200, false, 500, false, 250, 1000 );
 		assertThat( userKept.maxUploads ).isEqualTo( 100 );
 		assertThat( userKept.seedingUploadSlotsEnabled ).isFalse();
 		assertThat( userKept.autoAdjust ).isFalse();
+		assertThat( userKept.maxUploadSpeedKBs ).isEqualTo( 250 );
+		assertThat( userKept.maxDownloadSpeedKBs ).isEqualTo( 1000 );
 
 		DownloadControlBTDefaults.TransferMigration already =
 			DownloadControlBTDefaults.planTransferMigration(
-				true, true, 80, true, 200, true, 500, true );
+				true, true, 80, true, 200, true, 500, true, 0, 0 );
 		assertThat( already.changed ).isFalse();
 		assertThat( already.maxUploads ).isEqualTo( 80 );
 		assertThat( already.autoAdjust ).isTrue();

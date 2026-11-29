@@ -108,14 +108,17 @@ public final class InitIsolatedConfig
 		// Nov 29 values for brand-new isolated configs; existing profiles are
 		// migrated once below when they still hold the Nov 20 defaults.
 		setIfUnset(DownloadControlBTDefaults.CFG_AUTO_ADJUST_TRANSFER, false);
-		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOADS, DownloadControlBTDefaults.NEW_ISOLATED_MAX_UPLOADS);
-		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOADS_SEEDING, DownloadControlBTDefaults.NEW_ISOLATED_MAX_UPLOADS);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOADS, DownloadControlBTDefaults.ISOLATED_MAX_UPLOADS);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOADS_SEEDING, DownloadControlBTDefaults.ISOLATED_MAX_UPLOADS);
 		setIfUnset(DownloadControlBTDefaults.CFG_ENABLE_SEEDING_MAX_UPLOADS, false);
 		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_PER_TORRENT, DownloadControlBTDefaults.ISOLATED_MAX_PEERS_PER_TORRENT);
 		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_PER_TORRENT_SEEDING, DownloadControlBTDefaults.ISOLATED_MAX_PEERS_PER_TORRENT);
 		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_PER_TORRENT_SEEDING_ENABLE, false);
 		setIfUnset(DownloadControlBTDefaults.CFG_MAX_PEERS_TOTAL, DownloadControlBTDefaults.ISOLATED_MAX_PEERS_TOTAL);
 		setIfUnset(DownloadControlBTDefaults.CFG_BIAS_UPLOAD, false);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOAD_SPEED_KBS, DownloadControlBTDefaults.ISOLATED_GLOBAL_RATE_KBS);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_UPLOAD_SPEED_SEEDING_KBS, DownloadControlBTDefaults.ISOLATED_GLOBAL_RATE_KBS);
+		setIfUnset(DownloadControlBTDefaults.CFG_MAX_DOWNLOAD_SPEED_KBS, DownloadControlBTDefaults.ISOLATED_GLOBAL_RATE_KBS);
 		setIfUnset("Seeding Piece Check Recheck Enable", false);
 		setIfUnset("Hide Padding Files", false);
 		setIfUnset("network.transport.encrypted.require", true);

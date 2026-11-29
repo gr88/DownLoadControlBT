@@ -68,11 +68,17 @@ public final class DownloadControlBTDefaults
 	public static final String CFG_MAX_PEERS_TOTAL = "Max.Peer.Connections.Total";
 	public static final String CFG_BIAS_UPLOAD = "Bias Upload Enable";
 
-	/** Isolated defaults written by the Nov 20 package (used as the "old value" for safe once-migration). */
-	public static final int OLD_ISOLATED_MAX_UPLOADS = 80;
-	public static final int NEW_ISOLATED_MAX_UPLOADS = 40;
+	public static final String CFG_MAX_UPLOAD_SPEED_KBS = "Max Upload Speed KBs";
+	public static final String CFG_MAX_UPLOAD_SPEED_SEEDING_KBS = "Max Upload Speed Seeding KBs";
+	public static final String CFG_MAX_DOWNLOAD_SPEED_KBS = "Max Download Speed KBs";
+
+	/** Isolated / factory values used as the "old value" for the safe once-migration. */
+	public static final int ISOLATED_MAX_UPLOADS = 80;
+	public static final int FACTORY_MAX_UPLOADS = 4;
 	public static final int ISOLATED_MAX_PEERS_PER_TORRENT = 200;
 	public static final int ISOLATED_MAX_PEERS_TOTAL = 500;
+	public static final int ISOLATED_GLOBAL_RATE_KBS = 0;
+	public static final int FACTORY_GLOBAL_RATE_KBS = 0;
 
 
 	public static final String SCHEDULE_UP = "peer_set UpPeers=All,peer_up=25.1k";
@@ -304,6 +310,8 @@ public final class DownloadControlBTDefaults
 		public final boolean seedingPeersEnabled;
 		public final int maxPeersTotal;
 		public final boolean biasUpload;
+		public final int maxUploadSpeedKBs;
+		public final int maxDownloadSpeedKBs;
 		public final boolean changed;
 
 		public TransferMigration(
@@ -314,6 +322,8 @@ public final class DownloadControlBTDefaults
 			boolean		seedingPeersEnabled,
 			int			maxPeersTotal,
 			boolean		biasUpload,
+			int			maxUploadSpeedKBs,
+			int			maxDownloadSpeedKBs,
 			boolean		changed )
 		{
 			this.autoAdjust = autoAdjust;
@@ -323,6 +333,8 @@ public final class DownloadControlBTDefaults
 			this.seedingPeersEnabled = seedingPeersEnabled;
 			this.maxPeersTotal = maxPeersTotal;
 			this.biasUpload = biasUpload;
+			this.maxUploadSpeedKBs = maxUploadSpeedKBs;
+			this.maxDownloadSpeedKBs = maxDownloadSpeedKBs;
 			this.changed = changed;
 		}
 	}
@@ -339,30 +351,39 @@ public final class DownloadControlBTDefaults
 		int			maxPeersPerTorrent,
 		boolean		seedingPeersEnabled,
 		int			maxPeersTotal,
-		boolean		biasUpload )
+		boolean		biasUpload,
+		int			maxUploadSpeedKBs,
+		int			maxDownloadSpeedKBs )
 	{
 		if ( alreadyMigrated ){
 			return new TransferMigration(
 				autoAdjust, maxUploads, seedingUploadSlotsEnabled,
 				maxPeersPerTorrent, seedingPeersEnabled, maxPeersTotal,
-				biasUpload, false );
+				biasUpload, maxUploadSpeedKBs, maxDownloadSpeedKBs, false );
 		}
 		boolean newAuto = migrateIfOldDefault( autoAdjust, true, false );
-		int newUploads = migrateIfOldDefault( maxUploads, OLD_ISOLATED_MAX_UPLOADS, NEW_ISOLATED_MAX_UPLOADS );
+		// Keep the isolated default of 80; only replace the factory default of 4.
+		// Do not migrate 80 -> 40 (that plan was withdrawn before any release).
+		int newUploads = migrateIfOldDefault( maxUploads, FACTORY_MAX_UPLOADS, ISOLATED_MAX_UPLOADS );
 		boolean newSeedSlots = migrateIfOldDefault( seedingUploadSlotsEnabled, true, false );
 		int newPeers = migrateIfOldDefault( maxPeersPerTorrent, ISOLATED_MAX_PEERS_PER_TORRENT, ISOLATED_MAX_PEERS_PER_TORRENT );
 		boolean newSeedPeers = migrateIfOldDefault( seedingPeersEnabled, true, false );
 		int newTotal = migrateIfOldDefault( maxPeersTotal, ISOLATED_MAX_PEERS_TOTAL, ISOLATED_MAX_PEERS_TOTAL );
 		boolean newBias = migrateIfOldDefault( biasUpload, true, false );
+		int newUpKbs = migrateIfOldDefault( maxUploadSpeedKBs, FACTORY_GLOBAL_RATE_KBS, ISOLATED_GLOBAL_RATE_KBS );
+		int newDownKbs = migrateIfOldDefault( maxDownloadSpeedKBs, FACTORY_GLOBAL_RATE_KBS, ISOLATED_GLOBAL_RATE_KBS );
 		boolean changed = newAuto != autoAdjust
 			|| newUploads != maxUploads
 			|| newSeedSlots != seedingUploadSlotsEnabled
 			|| newPeers != maxPeersPerTorrent
 			|| newSeedPeers != seedingPeersEnabled
 			|| newTotal != maxPeersTotal
-			|| newBias != biasUpload;
+			|| newBias != biasUpload
+			|| newUpKbs != maxUploadSpeedKBs
+			|| newDownKbs != maxDownloadSpeedKBs;
 		return new TransferMigration(
-			newAuto, newUploads, newSeedSlots, newPeers, newSeedPeers, newTotal, newBias, changed );
+			newAuto, newUploads, newSeedSlots, newPeers, newSeedPeers, newTotal,
+			newBias, newUpKbs, newDownKbs, changed );
 	}
 
 	/**
@@ -399,7 +420,7 @@ public final class DownloadControlBTDefaults
 			boolean autoAdjust = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
 				CFG_AUTO_ADJUST_TRANSFER, true );
 			int maxUploads = com.biglybt.core.config.COConfigurationManager.getIntParameter(
-				CFG_MAX_UPLOADS, OLD_ISOLATED_MAX_UPLOADS );
+				CFG_MAX_UPLOADS, ISOLATED_MAX_UPLOADS );
 			boolean seedSlots = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
 				CFG_ENABLE_SEEDING_MAX_UPLOADS, true );
 			int peers = com.biglybt.core.config.COConfigurationManager.getIntParameter(
@@ -410,8 +431,13 @@ public final class DownloadControlBTDefaults
 				CFG_MAX_PEERS_TOTAL, ISOLATED_MAX_PEERS_TOTAL );
 			boolean bias = com.biglybt.core.config.COConfigurationManager.getBooleanParameter(
 				CFG_BIAS_UPLOAD, true );
+			int upKbs = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				CFG_MAX_UPLOAD_SPEED_KBS, FACTORY_GLOBAL_RATE_KBS );
+			int downKbs = com.biglybt.core.config.COConfigurationManager.getIntParameter(
+				CFG_MAX_DOWNLOAD_SPEED_KBS, FACTORY_GLOBAL_RATE_KBS );
 			TransferMigration plan = planTransferMigration(
-				already, autoAdjust, maxUploads, seedSlots, peers, seedPeers, total, bias );
+				already, autoAdjust, maxUploads, seedSlots, peers, seedPeers, total, bias,
+				upKbs, downKbs );
 			if ( !already ){
 				if ( plan.changed ){
 					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_AUTO_ADJUST_TRANSFER, plan.autoAdjust );
@@ -421,13 +447,20 @@ public final class DownloadControlBTDefaults
 					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_PEERS_PER_TORRENT_SEEDING_ENABLE, plan.seedingPeersEnabled );
 					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_PEERS_TOTAL, plan.maxPeersTotal );
 					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_BIAS_UPLOAD, plan.biasUpload );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_UPLOAD_SPEED_KBS, plan.maxUploadSpeedKBs );
+					com.biglybt.core.config.COConfigurationManager.setParameter( CFG_MAX_DOWNLOAD_SPEED_KBS, plan.maxDownloadSpeedKBs );
+					if ( upKbs == FACTORY_GLOBAL_RATE_KBS ){
+						com.biglybt.core.config.COConfigurationManager.setParameter(
+							CFG_MAX_UPLOAD_SPEED_SEEDING_KBS, ISOLATED_GLOBAL_RATE_KBS );
+					}
 				}
 				com.biglybt.core.config.COConfigurationManager.setParameter( FLAG_DEFAULTS_V20261129, true );
 			}
 			return plan;
 		}catch( Throwable t ){
-			return new TransferMigration( false, NEW_ISOLATED_MAX_UPLOADS, false,
-				ISOLATED_MAX_PEERS_PER_TORRENT, false, ISOLATED_MAX_PEERS_TOTAL, false, false );
+			return new TransferMigration( false, ISOLATED_MAX_UPLOADS, false,
+				ISOLATED_MAX_PEERS_PER_TORRENT, false, ISOLATED_MAX_PEERS_TOTAL, false,
+				ISOLATED_GLOBAL_RATE_KBS, ISOLATED_GLOBAL_RATE_KBS, false );
 		}
 	}
 
