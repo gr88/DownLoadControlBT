@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleExecutable</key>
+	<string>DownLoadControlBT</string>
+	<key>CFBundleIconFile</key>
+	<string>DownLoadControlBT</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.github.gr88.downloadcontrolbt</string>
+	<key>CFBundleInfoDictionaryVersion</key>
+	<string>6.0</string>
+	<key>CFBundleName</key>
+	<string>DownLoadControlBT</string>
+	<key>CFBundleDisplayName</key>
+	<string>DownLoadControlBT</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleSignature</key>
+	<string>????</string>
+	<key>CFBundleShortVersionString</key>
+	<string>VERSION_STAMP</string>
+	<key>CFBundleVersion</key>
+	<string>VERSION_STAMP</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>11.0</string>
+	<key>LSArchitecturePriority</key>
+	<array>
+		<string>arm64</string>
+	</array>
+	<key>LSRequiresNativeExecution</key>
+	<true/>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>NSHumanReadableCopyright</key>
+	<string>DownLoadControlBT (unofficial BiglyBT fork, GPL). For legal content only.</string>
+</dict>
+</plist>

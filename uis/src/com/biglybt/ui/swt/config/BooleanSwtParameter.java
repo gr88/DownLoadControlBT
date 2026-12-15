@@ -237,6 +237,16 @@ public class BooleanSwtParameter
 			}
 		}
 		setMainControl(checkBox);
+		if ( Constants.isLinux && checkBox != null && !checkBox.isDisposed()){
+			// INHERIT_FORCE white backgrounds (add-dialog expand body) leave GTK
+			// check buttons with an outline and no check glyph. Clearing the
+			// inherited background lets the native checkbox draw its indicator
+			// without changing stored boolean or network defaults.
+			try{
+				checkBox.setBackground( null );
+			}catch( Throwable ignored ){
+			}
+		}
 
 		if (suffixLabelKey != null) {
 			lblSuffix = new Label(ourParent, SWT.WRAP);
@@ -259,7 +269,31 @@ public class BooleanSwtParameter
 		}
 
 		checkBox.addListener(SWT.Selection,
-				event -> setValue(checkBox.getSelection()));
+				event -> {
+					setValue(checkBox.getSelection());
+					// GTK3/HDMI: the native check glyph often stays stale until
+					// the shell loses and regains focus; force a redraw after toggle.
+					if ( Utils.isGTK3 && com.biglybt.core.downloadcontrolbt.DownloadControlBT.isProfileEnabled()
+						&& !checkBox.isDisposed()){
+						try{
+							checkBox.setBackground( null );
+						}catch( Throwable ignored ){
+						}
+						checkBox.redraw();
+						checkBox.update();
+						Composite checkParent = checkBox.getParent();
+						if ( checkParent != null && !checkParent.isDisposed()){
+							checkParent.redraw();
+							checkParent.update();
+						}
+						Utils.execSWTThreadLater( 50, () -> {
+							if ( !checkBox.isDisposed()){
+								checkBox.redraw();
+								checkBox.update();
+							}
+						});
+					}
+				});
 	}
 
 	@Override
@@ -388,6 +422,7 @@ public class BooleanSwtParameter
 			refreshSuffixControl(lblSuffix);
 
 			Boolean selected = getValue();
+			boolean wasGrayed = checkBox.getGrayed();
 			if (selected == null) {
 				checkBox.setGrayed(true);
 				checkBox.setSelection(true);
@@ -395,6 +430,12 @@ public class BooleanSwtParameter
 				checkBox.setGrayed(false);
 				if (checkBox.getSelection() != selected) {
 					checkBox.setSelection(selected);
+				}
+				// GTK can keep the inconsistent (orange) indicator after
+				// setGrayed(false) unless selection is rewritten.
+				if ( Constants.isLinux && wasGrayed ){
+					checkBox.setSelection( !selected );
+					checkBox.setSelection( selected );
 				}
 			}
 		});
